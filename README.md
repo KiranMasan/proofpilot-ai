@@ -2,60 +2,67 @@
 
 **Don't just claim work is done. Prove it.**
 
-ProofPilot AI structures task acceptance criteria, evidence, verification findings, human review, and activity history into one workflow.
+ProofPilot records task criteria, submitted evidence, criterion-level AI-assisted findings, explicit human decisions, and an activity history.
 
-## Current release state
+## Current state
 
-This repository contains a browser-local deterministic demo. It includes a dashboard, sample tasks, task creation and editing, draft/publish workflow, ordered required/optional criteria, evidence metadata entry and links, criterion-level evidence-link checks, explicit review actions, archive-with-history behavior, filtering, an activity timeline, and resettable sample data.
+The repository now has two paths:
 
-The current UI does **not** upload or persist file contents, call OpenAI, connect to PostgreSQL, or authenticate users. Browser local storage is not private or shared. Do not use the demo with confidential files or expose it as a production multi-user app. The Prisma schema and initial SQL migration are scaffolding; the migration has not been applied. Server-side adapters, private uploads, authentication, and provider verification remain future implementation work.
+- **Deterministic demo:** the browser-local demo is enabled with `DEMO_MODE=true`. It works without external services, does not inspect file bytes, and is labelled as demo output.
+- **Authenticated workspace:** Supabase SSR Auth, Prisma-backed workspace/task APIs, private Storage upload/download orchestration, bounded TXT/CSV/PDF extraction, provider-independent verification (Gemini, Groq, Ollama, deterministic), explicit human review, and task activity endpoints are implemented in code.
 
-## Requirements
+The authenticated path has **not** been connected to live services. No usable Supabase, PostgreSQL, Storage, Gemini, Groq, or Ollama configuration was available. Prisma migrations have not been applied. No external service, GitHub workflow, production deployment, or live multi-user access has been verified. Do not use real user data until the remaining setup and review items below are complete.
 
-- Node.js 20.19+ (Node 22 is also supported by this setup)
-- npm
+## Local demo
 
-## Local setup
+Requirements: Node.js 22 and npm.
 
 ```powershell
-npm install
+npm ci
 npm run dev
 ```
 
-Open <http://localhost:3000>. The seeded sample tasks and changes are stored in browser local storage. Use **Settings & status → Reset sample workspace** to restore the initial examples.
+Set `DEMO_MODE=true` in `.env.local` for the browser-local demo. Visit <http://localhost:3000>.
 
-## Quality checks
+## Authenticated setup
 
-```powershell
-npm run typecheck
-npm test
-npm run lint
-npm run build
-```
+1. Copy `.env.example` to `.env.local` and configure the public Supabase URL and anon key, PostgreSQL pooled `DATABASE_URL`, direct `DIRECT_URL`, and private Storage bucket name. Choose one AI mode in [AI provider setup](docs/plan/ai-providers.md); deterministic mode needs no AI credential.
+2. Configure Supabase Auth confirmation redirect URLs for `/auth/callback`.
+3. Review the SQL migrations under `prisma/migrations`. Apply them only to a confirmed non-production project after reconciling existing tables. They have not been applied by this work.
+4. Create a **private** Storage bucket and apply [the Storage policies](docs/plan/supabase-storage-policies.sql), replacing the bucket ID in that file if needed.
+5. Set `DEMO_MODE=false` to select authenticated mode. Without valid Auth or database configuration, the app shows a setup error; it does not silently use local demo data.
+6. For Gemini, Groq, or remote Ollama, use the explicit hosted-provider disclosure before starting an assessment. Evidence and criteria are sent to the configured host only when a signed-in user invokes verification. When the provider is unavailable or quota-limited, evidence and history are preserved and the run remains inconclusive/failed; there is no silent provider switch. Deterministic mode is explicitly labeled and does not claim semantic AI analysis.
 
-Prisma uses the Prisma 7 config in `prisma7.config.ts`. After configuring a PostgreSQL URL in an ignored local environment file:
+The app uses Supabase's public anon key with the user's session for Storage operations. No service-role key is used. PostgreSQL credentials and Gemini/Groq keys must remain server-only. Prisma authorization is enforced in server queries; the runtime database connection must use the documented server-only role. The migration enables RLS and revokes public Data API access on application tables as defense in depth.
+
+## Implemented workflow and limits
+
+- Create tasks with up to 30 criteria, update criterion revisions through the API, upload one file per request, submit a version, and soft-archive tasks.
+- Accepted upload types: PNG, JPEG, WEBP, PDF, TXT, and CSV. Default file limit is 4 MiB, maximum ten evidence objects per submission, and verification rejects submissions larger than 8 MiB total. PDF extraction is limited to 50 pages and 100,000 extracted characters. These are current engineering defaults, not owner-approved service-level targets.
+- Text excerpts must match extracted evidence. Image findings link to the submitted image and a model-described visual location. No OCR service is included. Unavailable extraction, malformed AI output, unknown evidence IDs, missing citations, and uncertain findings remain inconclusive.
+- AI results never approve tasks. A reviewer decision is explicit; approval of unresolved required criteria requires an override reason.
+- Audit events are persisted and shown in the authenticated task history. The local demo history is browser-local and is not a tamper-proof log.
+- Workspace invitations, assignees, role administration, dedicated reviewer permissions, deletion/retention workflows, cross-workspace service integration testing, operation-wide rate limiting, malware scanning, and durable background jobs remain incomplete. Signed downloads are short-lived and workspace checked, but live Storage/RLS access has not been tested.
+
+See [AI provider setup and limits](docs/plan/ai-providers.md) for free-tier caveats, privacy choices, setup, and official provider references. Free tiers and service terms change; re-check before a public demo. Vercel Hobby is only for eligible personal/noncommercial use.
+
+## Checks
 
 ```powershell
 npm run db:validate
 npm run db:generate
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npm run e2e
 ```
 
-No database migration has been applied. Never point migration commands at production without a reviewed migration and backup plan.
-
-## Configuration
-
-Copy `.env.example` to `.env` for local Prisma configuration or `.env.local` for Next.js runtime settings. Keep credentials out of version control and screenshots. Empty placeholders do not connect services. Current app screens report unconfigured integrations accurately; setting credentials alone will not enable integrations until server adapters are implemented.
+Database integration checks require a disposable PostgreSQL/Supabase project. Never run migration reset commands against data you need to preserve.
 
 ## Documentation
 
-- [Understand](docs/understand/problem-brief.md) and [research notes](docs/understand/research-notes.md)
+- [Backend gap analysis](docs/plan/backend-integration-plan.md)
+- [Understand documents](docs/understand/)
 - [Product requirements](docs/plan/product-requirements.md), [architecture](docs/plan/architecture.md), [data model](docs/plan/data-model.md), and [implementation plan](docs/plan/implementation-plan.md)
-- [Lifecycle evidence pack](docs/evidence/README.md)
-
-## Security and known limitations
-
-- No authentication or server authorization is implemented.
-- Evidence metadata lives in browser local storage; selected file bytes are discarded and never uploaded.
-- Demo assessment checks only explicit criterion links. It does not inspect evidence content, infer completion, or provide AI confidence.
-- Human decisions are local demo records and are not a tamper-proof audit log.
-- Do not deploy this version publicly for real user data. Complete the security, persistence, storage, and auth milestones first.
+- [Lifecycle evidence](docs/evidence/README.md)

@@ -1,5 +1,25 @@
 # MVP implementation plan
 
+## Current delivery status
+
+The initial demo and authenticated backend slice have been built. Local validation history is recorded in `docs/evidence/lifecycle-log.md`. Provider-neutral adapters and mocked tests have since been added. No PostgreSQL/Supabase/hosted AI integration, migration execution, remote CI, or Vercel deployment has been confirmed.
+
+Milestone 0: Supabase Auth and initial P0 were selected from the supplied continuation note; remaining product details (workspace invitations, reviewer roles, retention, policy and production costs) still require owner decisions.
+
+Milestone 1: **Code implemented, locally checked.** Supabase SSR auth, environment guards, API schemas, server-only Prisma factory, database config, CI-compatible schema generation. Live credentials remain missing.
+
+Milestone 2: **Basic path implemented, external verification pending.** Supabase user-to-app user/workspace provisioning and membership-scoped API checks are in place. Cross-workspace PostgreSQL integration tests and invitations/role administration are missing.
+
+Milestone 3: **Partial.** Authenticated UI/API creates tasks, revisions criteria through the API, soft archives tasks, and records audit events. UI does not yet expose full editing, assignees, or membership roles.
+
+Milestone 4: **Partial.** Private Storage upload, byte signature checks, size/type limits, hash, TXT/CSV/PDF extraction, submission versioning, and a workspace-checked signed download route are implemented. Private bucket policy SQL is documented but unapplied and live RLS is unverified. Delete, malware scan, cleanup, and multi-file upload UX are missing.
+
+Milestone 5: **Implemented locally, external integrations unverified.** Gemini, Groq, Ollama, and deterministic adapters, schema/grounding checks, hosted-provider disclosure, provider provenance, and inconclusive failure paths are implemented with mocked tests. No live provider call or provider quality claim has been made. Operation-wide rate limiting and a durable queue remain absent.
+
+Milestone 6: **Partial.** Approval/request-changes endpoint, override reason and task history are implemented. Reviewer role policy, reject UI, persistent-flow E2E and PostgreSQL integration tests remain.
+
+Milestone 7: **Not ready to ship.** No service setup, migration, external CI, backup/restore drill, operational metrics, retention policy, security review or deployment has been completed.
+
 Milestones are intentionally small and sequenced by dependency. Dates, effort, and staffing are not estimated because no team capacity was provided. Each milestone should be reviewed before expanding scope.
 
 ## 0. Resolve product and platform decisions
@@ -34,7 +54,7 @@ Implement allowlisted file validation, upload state, private Supabase storage fl
 
 ## 5. Explainable assessment and demo mode
 
-Implement provider-neutral assessment schema, deterministic demo adapter, optional OpenAI adapter, normalized output validation, evidence grounding checks, failure/inconclusive paths, provenance persistence, and redacted logs.
+Maintain provider-neutral assessment schema, deterministic demo adapter, optional hosted/local provider adapters, normalized output validation, evidence grounding checks, failure/inconclusive paths, provenance persistence, and redacted logs.
 
 **Exit:** demo mode works without credentials and is visibly labeled; invalid provider responses cannot produce accepted grounded results; every criterion gets a traceable result.
 

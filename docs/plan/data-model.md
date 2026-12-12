@@ -1,5 +1,11 @@
 # Proposed data model
 
+## Current Prisma schema status
+
+The implemented schema is `prisma/schema.prisma`; its entity names are `AcceptanceCriterion`, `VerificationRun`, `CriterionResult`, `ResultEvidence`, and `Review`. Task criteria are revision-scoped via `Task.currentRevision` and `AcceptanceCriterion.revision`. Submissions capture `criteriaRevision` and a version. Evidence stores object path, detected type, byte size, SHA-256, extraction status, and bounded extracted text. `Task.archivedAt` supports soft archival. Verification runs record provider/model/mode/schema/prompt versions; results reference evidence IDs and locators. Review rows and `AuditEvent` preserve decisions and actions.
+
+The app-table RLS/revoke migration is additive and has not been applied. Server authorization is enforced by workspace-scoped Prisma queries. The deployed Prisma role must remain private. Cross-record constraints ensuring result/criterion/evidence all belong to the same submission are currently checked in the verification service rather than database constraints. Criterion-to-evidence user annotations, assignment rules, invitations, and deletion/retention policy are not implemented. Do not treat the planned model below as an applied database state.
+
 Relational PostgreSQL model proposal. Names and cardinalities are design assumptions pending product decisions. IDs should be opaque UUIDs (or another consistent non-enumerable identifier). Every workspace-owned entity is scoped through `workspaceId` and checked server-side.
 
 ## Entities

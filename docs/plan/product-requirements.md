@@ -1,5 +1,9 @@
 # MVP product requirements
 
+## Implementation status
+
+These requirements remain the target. Current code has a working local demo and an authenticated code path, but external credentials and database migrations are absent. Task creation, criteria revisions, uploads, text/PDF extraction, submission, optional AI assessment, explicit approve/request-changes, and persisted activity events are implemented in code. Cross-workspace runtime integration, invited users, assignees, granular reviewer roles, evidence downloads, criterion linking UI, deletion/retention, full end-to-end persistent flow, rate limiting, malware scanning, and production operations are incomplete or unverified. “Implemented” here describes code presence, not live service acceptance.
+
 ## Status and evidence
 
 Proposed requirements derived from the project brief. Product details marked **Decision needed** require owner input. This document is not user-validated research.
@@ -47,7 +51,7 @@ Proposed requirements derived from the project brief. Product details marked **D
 3. An assigned submitter can upload a supported file, see its processing state, link it to a criterion, and submit a version. Unsupported types and over-limit files are rejected with a safe, actionable error.
 4. Submitting a second version preserves the first submission and its evidence, assessments, and review decision.
 5. Assessment results include a result for every submitted criterion and evidence references that resolve to evidence in that exact submission version; absent or uncertain support is inconclusive.
-6. When OpenAI configuration is absent, a user can complete an end-to-end demo flow and every assessment is clearly labeled deterministic demo mode. No provider call is attempted.
+6. When no hosted provider is configured, a user can complete an end-to-end flow with the explicitly selected deterministic provider. Results are labeled demo mode and no external provider call is attempted.
 7. When AI is enabled, malformed, unavailable, or ungrounded model output cannot be stored as a supported criterion result without server-side schema and evidence-reference validation.
 8. Reviewer can explicitly approve a submission or request changes with a reason; decision includes reviewer/time/version and appears in history.
 9. A timeline shows the ordered, actor-attributed events for the above flow, including failed processing where applicable.

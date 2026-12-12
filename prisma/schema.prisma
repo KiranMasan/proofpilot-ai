@@ -116,6 +116,7 @@ model Task {
   createdByUserId   String            @db.Uuid
   assigneeUserId    String?           @db.Uuid
   currentRevision   Int               @default(1)
+  archivedAt        DateTime?
   workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   createdBy         User              @relation("TaskCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
   assignee          User?             @relation("TaskAssignee", fields: [assigneeUserId], references: [id], onDelete: Restrict)
@@ -127,6 +128,7 @@ model Task {
   updatedAt         DateTime          @updatedAt
 
   @@index([workspaceId, status, updatedAt])
+  @@index([workspaceId, archivedAt, updatedAt])
   @@index([assigneeUserId, status])
 }
 
@@ -179,6 +181,7 @@ model Evidence {
   sha256           String?
   uploadStatus     UploadStatus       @default(PENDING)
   extractionStatus String             @default("PENDING")
+  extractedText    String?            @db.Text
   submission       Submission         @relation(fields: [submissionId], references: [id], onDelete: Restrict)
   criterionLinks   CriterionEvidence[]
   resultLinks      ResultEvidence[]

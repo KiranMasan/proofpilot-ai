@@ -43,17 +43,17 @@ Before the final response, run one reporting pass. If candidates remain, run `np
 
 ProofPilot AI is an AI-assisted work verification platform. It helps requesters define acceptance criteria, submitters attach evidence, reviewers inspect criterion-level assessments and explicitly approve or request changes, and all roles trace the activity history. Tagline: “Don't just claim work is done. Prove it.” AI assessments are advisory and never definitive proof.
 
-The product is at initialization/planning stage. Treat proposed personas, workflows, and requirements in `docs/understand/` and `docs/plan/` as assumptions unless marked as confirmed. Do not present unverified assumptions as user research or external validation.
+The repository has a browser-local deterministic demo and an authenticated backend implementation in code. Supabase, PostgreSQL, Storage, hosted AI, remote CI, and deployment are not live until configuration and smoke checks are completed. Treat personas and user workflows in `docs/understand/` and `docs/plan/` as assumptions unless marked as confirmed. Do not present unverified assumptions as user research or external validation.
 
 ## Technology stack
 
-Target stack: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL, Prisma, Supabase Storage, OpenAI API, Zod, Vitest, Playwright, GitHub Actions, and Vercel. Check `package.json` and project docs before assuming a dependency or integration is installed/configured. Read the relevant installed Next.js guide under `node_modules/next/dist/docs/` before changing Next.js code or conventions.
+Target stack: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL, Prisma, Supabase Auth and private Storage, optional Gemini/Groq/Ollama providers, deterministic demo provider, Zod, Vitest, Playwright, GitHub Actions, and Vercel. Do not add a mandatory paid provider. Check `package.json` and project docs before assuming a dependency or integration is installed/configured. Read the relevant installed Next.js guide under `node_modules/next/dist/docs/` before changing Next.js code or conventions.
 
 ## Architecture conventions
 
 - Keep route/UI code separate from application/domain services, persistence, storage, and AI provider adapters.
 - App Router pages and layouts are Server Components by default; add Client Components only where browser interaction requires them.
-- Keep database, storage service credentials, and OpenAI clients in server-only modules.
+- Keep database, storage credentials, and AI provider clients in server-only modules.
 - Use a consistent HTTP boundary (Route Handlers for API contracts) and call shared application services rather than duplicating domain logic.
 - Treat authenticated task and evidence content as private. Review caching behavior before enabling any shared cache.
 - External calls must have explicit states, bounded execution, safe retries/idempotency where appropriate, and visible failure paths.
@@ -64,6 +64,7 @@ Target stack: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQ
 - Return stable JSON response shapes and safe error codes. Never trust client-supplied ownership, actor identity, task state, reviewer identity, evidence references, or AI assessments.
 - Authorize every operation against the authenticated session and workspace/task/submission. Return a non-disclosing not-found response for inaccessible private resources.
 - Apply request size limits, rate limits for expensive operations, and idempotency for retryable mutations where appropriate.
+- Under installed Next.js 16.5.1 Cache Components, do not export route `runtime`; Node.js is default and this route segment config is incompatible. Put request-time cookie/session reads behind a `Suspense` boundary.
 
 ## UI standards
 
@@ -108,6 +109,7 @@ Target stack: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQ
 - Use Prisma schema and reviewed migrations as the source of truth; do not edit production data manually as a substitute for migrations.
 - Scope workspace-owned records and enforce authorization in application services. Add database constraints and indexes for critical uniqueness and query paths.
 - Use transactions for related state changes and audit events. Choose explicit foreign-key deletion behavior.
+- Keep application tables unavailable to browser PostgREST roles. Prisma connections are server-only, and every ORM query must still enforce workspace membership because privileged table owners can bypass RLS.
 - Preserve submission, assessment, and review history; resubmission creates a new version instead of overwriting reviewed evidence.
 - Store file bytes in private object storage, not PostgreSQL; keep only safe metadata, checksums, and opaque object references in the database.
 
@@ -118,8 +120,10 @@ Target stack: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQ
 - Validate model output against a server-side schema and verify every evidence reference belongs to the submission and criterion being assessed.
 - Uncertain, unsupported, unavailable, malformed, or ungrounded assessments remain inconclusive or require human review; never convert errors into success.
 - Store assessment mode, provider/model where applicable, schema/prompt version, timestamp, and limitations without storing credentials.
+- Require explicit user disclosure before sending evidence to a hosted model, including remote Ollama. Never silently switch providers or billing tiers. Do not log raw evidence, prompts, keys, or signed URLs.
+- Text citations must match extracted evidence text. Image citations must reference an image in the submission and include a model-described location; they are visual pointers, not independent proof.
 - Human approval must be an explicit action by an authorized reviewer and must identify the reviewer, decision, time, and submission version. A model cannot approve.
-- When AI credentials are unavailable, keep the application usable through deterministic demo mode that is clearly labeled as demo output and makes no claim of real AI analysis.
+- When AI credentials are unavailable, keep the application usable through the explicitly selected deterministic provider, clearly label it as demo output, and make no claim of semantic AI analysis. A model's assessment is never approval or definitive proof.
 
 ## Git and commit conventions
 

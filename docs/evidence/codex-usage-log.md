@@ -2,14 +2,14 @@
 
 ## 2026-12-13
 
-Capabilities actually used during this work:
+Capabilities actually used across the recorded ProofPilot implementation work:
 
-- Read a user-provided project specification and repository files.
-- Inspected locally installed Next.js documentation and package metadata.
-- Used shell commands to inspect configuration, install packages, generate Prisma Client, and run typecheck/tests/build.
-- Used patch-based editing for documentation, schema, domain logic, tests, and UI.
-- Used parallel tool calls for independent typecheck and test runs.
+- Read user-provided project specifications, the supplied continuation note, and repository files.
+- Inspected locally installed Next.js documentation, package metadata, and official OpenAI API documentation.
+- Used shell commands to inspect configuration, install `@supabase/ssr` and `pdfjs-dist`, generate Prisma Client, install the missing local Playwright Chromium runtime, and run typecheck/lint/tests/schema validation/build plus E2E cases.
+- Used patch-based editing for documentation, schema/migrations, server routes, domain logic, tests, and UI.
+- Used web search for official API documentation. No external account was accessed.
 
-Not used in this work: web research, external applications, email, GitHub tools, subagents, or remote service credentials. Playwright browser automation was used for the local end-to-end test and screenshots.
+Not used in this backend turn: external applications, email, GitHub tools, subagents, or remote service credentials. Playwright reported both existing E2E cases passing, but the runner process did not exit cleanly after the case results.
 
-Local milestones committed: `35fca2c feat: add ProofPilot local verification demo` and `feat: add task draft and review lifecycle` (current HEAD). No pull request, remote CI execution, or deployment has been created. This log reports only observed actions.
+Earlier local milestones committed: `35fca2c feat: add ProofPilot local verification demo` and `7d55254 feat: add task draft and review lifecycle`. No pull request, remote CI execution, or deployment has been created. This log reports only observed actions.
