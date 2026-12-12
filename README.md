@@ -6,9 +6,9 @@ ProofPilot AI structures task acceptance criteria, evidence, verification findin
 
 ## Current release state
 
-This repository contains the initial product slice and a browser-local deterministic demo. The demo includes a dashboard, sample tasks, task creation, criteria, evidence metadata entry, criterion-level evidence-link checks, explicit review actions, filtering, an activity timeline, and resettable sample data.
+This repository contains a browser-local deterministic demo. It includes a dashboard, sample tasks, task creation and editing, draft/publish workflow, ordered required/optional criteria, evidence metadata entry and links, criterion-level evidence-link checks, explicit review actions, archive-with-history behavior, filtering, an activity timeline, and resettable sample data.
 
-The current UI does **not** upload or persist file contents, call OpenAI, connect to PostgreSQL, or authenticate users. Browser local storage is not private or shared. Do not use the demo with confidential files or expose it as a production multi-user app. The database schema and service packages are scaffolding; server-side adapters, migrations against a real database, private uploads, authentication, and provider verification remain future implementation work.
+The current UI does **not** upload or persist file contents, call OpenAI, connect to PostgreSQL, or authenticate users. Browser local storage is not private or shared. Do not use the demo with confidential files or expose it as a production multi-user app. The Prisma schema and initial SQL migration are scaffolding; the migration has not been applied. Server-side adapters, private uploads, authentication, and provider verification remain future implementation work.
 
 ## Requirements
 

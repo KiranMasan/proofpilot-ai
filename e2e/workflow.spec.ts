@@ -11,7 +11,7 @@ test("create a task, link evidence metadata, run a demo check, and explicitly ap
   await page.getByLabel("Task title").fill("E2E evidence review");
   await page.getByLabel("Description").fill("A browser journey used to verify the review flow.");
   await page.getByLabel(/Acceptance criteria/).fill("Screenshot shows the completed page");
-  await page.getByRole("button", { name: "Create task" }).click();
+  await page.getByRole("button", { name: "Publish task" }).click();
 
   await expect(page.getByRole("heading", { name: "E2E evidence review" })).toBeVisible();
   await page.screenshot({ path: "docs/evidence/screenshots/task-detail.png", fullPage: true });
@@ -29,4 +29,19 @@ test("create a task, link evidence metadata, run a demo check, and explicitly ap
   await page.getByRole("button", { name: "Confirm approval" }).click();
   await expect(page.getByText("Approved by human reviewer")).toBeVisible();
   await expect(page.getByText("Human reviewer explicitly approved task")).toBeVisible();
+});
+
+test("save a draft, add criteria, and publish after editing", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create a task" }).first().click();
+  await page.getByLabel("Task title").fill("Draft publication flow");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft", { exact: true })).toBeVisible();
+
+  await page.getByRole("button", { name: "Edit task" }).click();
+  await page.getByLabel(/Acceptance criteria/).fill("Required check\n[optional] Helpful context");
+  await page.getByRole("button", { name: "Publish task" }).click();
+  await expect(page.getByText("In progress", { exact: true })).toBeVisible();
+  await expect(page.getByText("OPTIONAL", { exact: true })).toBeVisible();
+  await expect(page.getByText("Helpful context", { exact: true })).toBeVisible();
 });

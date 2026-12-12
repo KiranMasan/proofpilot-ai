@@ -10,6 +10,6 @@ Capabilities actually used during this work:
 - Used patch-based editing for documentation, schema, domain logic, tests, and UI.
 - Used parallel tool calls for independent typecheck and test runs.
 
-Not used in this work: web research, external applications, email, GitHub tools, browser automation, subagents, or remote service credentials.
+Not used in this work: web research, external applications, email, GitHub tools, subagents, or remote service credentials. Playwright browser automation was used for the local end-to-end test and screenshots.
 
-One local milestone commit was created after these changes: `a735858 feat: add ProofPilot local verification demo`. No pull request, remote CI execution, or deployment has been created. This log reports only observed actions.
+Local milestones committed: `35fca2c feat: add ProofPilot local verification demo` and `feat: add task draft and review lifecycle` (current HEAD). No pull request, remote CI execution, or deployment has been created. This log reports only observed actions.
