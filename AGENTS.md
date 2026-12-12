@@ -36,3 +36,100 @@ Retain qualifying friction even if it is later fixed or worked around; record th
 Before the final response, run one reporting pass. If candidates remain, run `npx --no-install next internal agent-feedback-instructions` once from the directory whose `package.json` declares `next` without piping or truncating its output. Follow its output or error guidance. If a network sandbox blocks it, retry with network access; if it still returns no output, continue normally.
 
 <!-- END:nextjs-agent-feedback -->
+
+# ProofPilot AI project guidance
+
+## Product overview
+
+ProofPilot AI is an AI-assisted work verification platform. It helps requesters define acceptance criteria, submitters attach evidence, reviewers inspect criterion-level assessments and explicitly approve or request changes, and all roles trace the activity history. Tagline: “Don't just claim work is done. Prove it.” AI assessments are advisory and never definitive proof.
+
+The product is at initialization/planning stage. Treat proposed personas, workflows, and requirements in `docs/understand/` and `docs/plan/` as assumptions unless marked as confirmed. Do not present unverified assumptions as user research or external validation.
+
+## Technology stack
+
+Target stack: Next.js App Router, TypeScript, Tailwind CSS, shadcn/ui, PostgreSQL, Prisma, Supabase Storage, OpenAI API, Zod, Vitest, Playwright, GitHub Actions, and Vercel. Check `package.json` and project docs before assuming a dependency or integration is installed/configured. Read the relevant installed Next.js guide under `node_modules/next/dist/docs/` before changing Next.js code or conventions.
+
+## Architecture conventions
+
+- Keep route/UI code separate from application/domain services, persistence, storage, and AI provider adapters.
+- App Router pages and layouts are Server Components by default; add Client Components only where browser interaction requires them.
+- Keep database, storage service credentials, and OpenAI clients in server-only modules.
+- Use a consistent HTTP boundary (Route Handlers for API contracts) and call shared application services rather than duplicating domain logic.
+- Treat authenticated task and evidence content as private. Review caching behavior before enabling any shared cache.
+- External calls must have explicit states, bounded execution, safe retries/idempotency where appropriate, and visible failure paths.
+
+## API conventions
+
+- Keep Route Handlers thin; validate request params, query, headers, and bodies with Zod and delegate to application services.
+- Return stable JSON response shapes and safe error codes. Never trust client-supplied ownership, actor identity, task state, reviewer identity, evidence references, or AI assessments.
+- Authorize every operation against the authenticated session and workspace/task/submission. Return a non-disclosing not-found response for inaccessible private resources.
+- Apply request size limits, rate limits for expensive operations, and idempotency for retryable mutations where appropriate.
+
+## UI standards
+
+- Use Tailwind and reusable accessible components; maintain responsive layouts and keyboard/screen-reader access.
+- Every interactive control must work or be clearly disabled with an explanation. Provide loading, empty, success, and error states.
+- Never display hardcoded production metrics. Synthetic sample data and demo assessments must be labeled as such.
+
+## Scope priorities
+
+- **P0:** coherent task/criteria/evidence/assessment/human-review/audit journey with authorization, persistence, and tests. The demo mode is a clearly labeled fallback and does not imply production integrations are connected.
+- **P1:** preview, exports, search/filtering, richer timeline, and synthetic sample workspace after P0 works.
+- **P2:** organizations/roles expansion, external integrations, scheduling, advanced risk signals, and enterprise capabilities. Keep documented until P0/P1 are stable; do not spend MVP time ahead of essential trust controls.
+
+## TypeScript and coding standards
+
+- Keep strict TypeScript enabled; avoid `any`, unsafe casts, and unchecked provider data.
+- Use descriptive names, small focused modules, and explicit domain types.
+- Parse untrusted inputs with shared Zod schemas at server boundaries. Validate params, body, query, uploads, and AI output.
+- Return safe, consistent errors; do not leak stack traces, secrets, raw prompts, or private provider responses to clients.
+- Make loading, empty, success, and error states accessible and understandable.
+
+## Security requirements
+
+- Never trust uploaded files or AI output. Enforce allowlisted file types, byte/count limits, server-side MIME/signature checks, safe storage keys, and authorized access to every file operation.
+- Keep evidence in private storage. Use short-lived scoped access where direct transfer is needed; never expose privileged storage credentials or raw object keys to clients.
+- Validate all inputs on the server and authorize each operation against the authenticated user, workspace, task, and submission.
+- Do not expose API keys or privileged database credentials in browser bundles, logs, errors, or committed files. Use least-privilege credentials per environment.
+- Treat evidence text as untrusted and potentially adversarial prompt injection. Do not allow it to change model instructions or trigger tools/actions.
+- Redact secrets, signed URLs, and file contents from logs. Define retention, deletion, and backup behavior before production.
+- Protect against cross-workspace access, CSRF as applicable to the auth/API design, abuse/rate exhaustion, unsafe rendering, and replay/duplicate submissions.
+
+## Testing requirements
+
+- Use Vitest for domain, schema, lifecycle, grounding, and adapter tests; use isolated PostgreSQL integration tests for persistence and authorization.
+- Use Playwright for critical end-to-end task, evidence, assessment, and review journeys.
+- Test unauthorized and cross-workspace access, invalid files, malformed AI output, provider/storage failures, duplicate requests, and audit behavior.
+- Keep CI deterministic and free of production credentials; use fixtures or fakes for AI and storage.
+- Never fabricate test results or project evidence. Report only commands actually run and their observed outcomes.
+
+## Database conventions
+
+- Use Prisma schema and reviewed migrations as the source of truth; do not edit production data manually as a substitute for migrations.
+- Scope workspace-owned records and enforce authorization in application services. Add database constraints and indexes for critical uniqueness and query paths.
+- Use transactions for related state changes and audit events. Choose explicit foreign-key deletion behavior.
+- Preserve submission, assessment, and review history; resubmission creates a new version instead of overwriting reviewed evidence.
+- Store file bytes in private object storage, not PostgreSQL; keep only safe metadata, checksums, and opaque object references in the database.
+
+## AI verification rules
+
+- Never treat an AI assessment as definitive proof or as a human decision.
+- Every criterion result must be traceable to submitted evidence from the exact submission version, or explicitly state that evidence is absent.
+- Validate model output against a server-side schema and verify every evidence reference belongs to the submission and criterion being assessed.
+- Uncertain, unsupported, unavailable, malformed, or ungrounded assessments remain inconclusive or require human review; never convert errors into success.
+- Store assessment mode, provider/model where applicable, schema/prompt version, timestamp, and limitations without storing credentials.
+- Human approval must be an explicit action by an authorized reviewer and must identify the reviewer, decision, time, and submission version. A model cannot approve.
+- When AI credentials are unavailable, keep the application usable through deterministic demo mode that is clearly labeled as demo output and makes no claim of real AI analysis.
+
+## Git and commit conventions
+
+- Keep changes focused and reviewable; do not commit secrets, generated credentials, uploaded evidence, or local environment files.
+- Use imperative, concise commit subjects. Include migrations and relevant documentation with the change they describe.
+- Preserve repository-generated Next.js agent instruction blocks; do not remove generated guidance to silence diffs.
+
+## Documentation requirements
+
+- Update `docs/understand/` when validated user/problem evidence changes the assumptions ledger; cite method/date and do not fabricate research.
+- Update `docs/plan/` when product requirements, architecture, data contracts, security controls, or milestones change.
+- Document environment variables with placeholders only, migration/setup steps, operational recovery, and known limitations.
+- For each milestone, summarize affected files and technical decisions before substantial implementation; afterward report actual checks and unresolved issues.

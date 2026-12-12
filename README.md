@@ -1,36 +1,61 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ProofPilot AI
 
-## Getting Started
+**Don't just claim work is done. Prove it.**
 
-First, run the development server:
+ProofPilot AI structures task acceptance criteria, evidence, verification findings, human review, and activity history into one workflow.
 
-```bash
+## Current release state
+
+This repository contains the initial product slice and a browser-local deterministic demo. The demo includes a dashboard, sample tasks, task creation, criteria, evidence metadata entry, criterion-level evidence-link checks, explicit review actions, filtering, an activity timeline, and resettable sample data.
+
+The current UI does **not** upload or persist file contents, call OpenAI, connect to PostgreSQL, or authenticate users. Browser local storage is not private or shared. Do not use the demo with confidential files or expose it as a production multi-user app. The database schema and service packages are scaffolding; server-side adapters, migrations against a real database, private uploads, authentication, and provider verification remain future implementation work.
+
+## Requirements
+
+- Node.js 20.19+ (Node 22 is also supported by this setup)
+- npm
+
+## Local setup
+
+```powershell
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>. The seeded sample tasks and changes are stored in browser local storage. Use **Settings & status → Reset sample workspace** to restore the initial examples.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Quality checks
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+```powershell
+npm run typecheck
+npm test
+npm run lint
+npm run build
+```
 
-## Learn More
+Prisma uses the Prisma 7 config in `prisma7.config.ts`. After configuring a PostgreSQL URL in an ignored local environment file:
 
-To learn more about Next.js, take a look at the following resources:
+```powershell
+npm run db:validate
+npm run db:generate
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+No database migration has been applied. Never point migration commands at production without a reviewed migration and backup plan.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Configuration
 
-## Deploy on Vercel
+Copy `.env.example` to `.env` for local Prisma configuration or `.env.local` for Next.js runtime settings. Keep credentials out of version control and screenshots. Empty placeholders do not connect services. Current app screens report unconfigured integrations accurately; setting credentials alone will not enable integrations until server adapters are implemented.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Documentation
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- [Understand](docs/understand/problem-brief.md) and [research notes](docs/understand/research-notes.md)
+- [Product requirements](docs/plan/product-requirements.md), [architecture](docs/plan/architecture.md), [data model](docs/plan/data-model.md), and [implementation plan](docs/plan/implementation-plan.md)
+- [Lifecycle evidence pack](docs/evidence/README.md)
+
+## Security and known limitations
+
+- No authentication or server authorization is implemented.
+- Evidence metadata lives in browser local storage; selected file bytes are discarded and never uploaded.
+- Demo assessment checks only explicit criterion links. It does not inspect evidence content, infer completion, or provide AI confidence.
+- Human decisions are local demo records and are not a tamper-proof audit log.
+- Do not deploy this version publicly for real user data. Complete the security, persistence, storage, and auth milestones first.

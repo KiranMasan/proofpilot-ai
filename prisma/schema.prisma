@@ -1,0 +1,282 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../app/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum WorkspaceRole {
+  OWNER
+  MEMBER
+}
+
+enum TaskStatus {
+  DRAFT
+  IN_PROGRESS
+  SUBMITTED
+  UNDER_VERIFICATION
+  NEEDS_CHANGES
+  VERIFIED
+  REJECTED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum UploadStatus {
+  PENDING
+  STORED
+  FAILED
+  DELETED
+}
+
+enum AssessmentMode {
+  AI
+  DEMO
+}
+
+enum AssessmentStatus {
+  SUPPORTED
+  PARTIALLY_SUPPORTED
+  NOT_FOUND
+  INCONCLUSIVE
+  CONTRADICTED
+}
+
+enum RunStatus {
+  QUEUED
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+enum ReviewDecisionType {
+  APPROVED
+  CHANGES_REQUESTED
+  REJECTED
+}
+
+model User {
+  id          String            @id @default(uuid()) @db.Uuid
+  email       String            @unique
+  displayName String
+  memberships WorkspaceMember[]
+  workspacesCreated Workspace[] @relation("WorkspaceCreator")
+  tasksCreated Task[] @relation("TaskCreator")
+  tasksAssigned Task[] @relation("TaskAssignee")
+  submissions Submission[]
+  evidenceUploads Evidence[]
+  reviews Review[]
+  auditEvents AuditEvent[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model Workspace {
+  id          String            @id @default(uuid()) @db.Uuid
+  name        String
+  createdByUserId String @db.Uuid
+  createdBy   User      @relation("WorkspaceCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  members     WorkspaceMember[]
+  tasks       Task[]
+  auditEvents AuditEvent[]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+}
+
+model WorkspaceMember {
+  id          String        @id @default(uuid()) @db.Uuid
+  workspaceId String        @db.Uuid
+  userId      String        @db.Uuid
+  role        WorkspaceRole @default(MEMBER)
+  joinedAt    DateTime      @default(now())
+  disabledAt  DateTime?
+  workspace   Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  user        User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([workspaceId, userId])
+  @@index([userId, disabledAt])
+}
+
+model Task {
+  id                String           @id @default(uuid()) @db.Uuid
+  workspaceId       String           @db.Uuid
+  title             String
+  description       String            @default("")
+  objective         String            @default("")
+  status            TaskStatus        @default(DRAFT)
+  priority          TaskPriority      @default(MEDIUM)
+  dueDate           DateTime?
+  createdByUserId   String            @db.Uuid
+  assigneeUserId    String?           @db.Uuid
+  currentRevision   Int               @default(1)
+  workspace         Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  createdBy         User              @relation("TaskCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  assignee          User?             @relation("TaskAssignee", fields: [assigneeUserId], references: [id], onDelete: Restrict)
+  criteria          AcceptanceCriterion[]
+  submissions       Submission[]
+  reviews           Review[]
+  auditEvents       AuditEvent[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([workspaceId, status, updatedAt])
+  @@index([assigneeUserId, status])
+}
+
+model AcceptanceCriterion {
+  id                     String             @id @default(uuid()) @db.Uuid
+  taskId                 String             @db.Uuid
+  revision               Int
+  title                  String
+  description            String             @default("")
+  expectedCondition      String
+  validationInstructions String             @default("")
+  required               Boolean            @default(true)
+  displayOrder           Int
+  task                   Task               @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  evidenceLinks          CriterionEvidence[]
+  results                CriterionResult[]
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+
+  @@unique([taskId, revision, displayOrder])
+  @@index([taskId, revision])
+}
+
+model Submission {
+  id                 String          @id @default(uuid()) @db.Uuid
+  taskId             String          @db.Uuid
+  version            Int
+  criteriaRevision   Int
+  submittedByUserId  String          @db.Uuid
+  submittedBy        User            @relation(fields: [submittedByUserId], references: [id], onDelete: Restrict)
+  submittedAt        DateTime        @default(now())
+  task               Task            @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  evidence           Evidence[]
+  verificationRuns   VerificationRun[]
+  reviews            Review[]
+
+  @@unique([taskId, version])
+  @@index([taskId, submittedAt])
+}
+
+model Evidence {
+  id               String             @id @default(uuid()) @db.Uuid
+  submissionId     String             @db.Uuid
+  uploadedByUserId String             @db.Uuid
+  uploadedBy       User               @relation(fields: [uploadedByUserId], references: [id], onDelete: Restrict)
+  storagePath      String             @unique
+  fileName         String
+  mimeType         String
+  fileSize         Int
+  sha256           String?
+  uploadStatus     UploadStatus       @default(PENDING)
+  extractionStatus String             @default("PENDING")
+  submission       Submission         @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  criterionLinks   CriterionEvidence[]
+  resultLinks      ResultEvidence[]
+  uploadedAt       DateTime           @default(now())
+
+  @@index([submissionId, uploadedAt])
+}
+
+model CriterionEvidence {
+  criterionId String              @db.Uuid
+  evidenceId  String              @db.Uuid
+  note        String              @default("")
+  criterion   AcceptanceCriterion @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  evidence    Evidence            @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+  createdAt   DateTime            @default(now())
+
+  @@id([criterionId, evidenceId])
+}
+
+model VerificationRun {
+  id           String           @id @default(uuid()) @db.Uuid
+  submissionId String           @db.Uuid
+  provider     String
+  model        String
+  mode         AssessmentMode
+  status       RunStatus        @default(QUEUED)
+  summary      String           @default("")
+  schemaVersion String
+  promptVersion String
+  errorCode    String?
+  submission   Submission       @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  results      CriterionResult[]
+  reviews      Review[]
+  startedAt    DateTime         @default(now())
+  completedAt  DateTime?
+
+  @@index([submissionId, startedAt])
+}
+
+model CriterionResult {
+  id                  String              @id @default(uuid()) @db.Uuid
+  verificationRunId   String              @db.Uuid
+  criterionId         String              @db.Uuid
+  status              AssessmentStatus
+  explanation         String
+  confidenceEstimate  Float?
+  missingInformation  String[]
+  suggestedAction     String
+  verificationRun     VerificationRun     @relation(fields: [verificationRunId], references: [id], onDelete: Restrict)
+  criterion           AcceptanceCriterion @relation(fields: [criterionId], references: [id], onDelete: Restrict)
+  evidenceReferences  ResultEvidence[]
+
+  @@unique([verificationRunId, criterionId])
+}
+
+model ResultEvidence {
+  resultId   String          @db.Uuid
+  evidenceId String          @db.Uuid
+  locator    String          @default("")
+  excerpt    String          @default("")
+  result     CriterionResult @relation(fields: [resultId], references: [id], onDelete: Restrict)
+  evidence   Evidence        @relation(fields: [evidenceId], references: [id], onDelete: Restrict)
+
+  @@id([resultId, evidenceId])
+}
+
+model Review {
+  id                 String             @id @default(uuid()) @db.Uuid
+  taskId             String             @db.Uuid
+  submissionId       String             @db.Uuid
+  verificationRunId  String             @db.Uuid
+  reviewerUserId     String             @db.Uuid
+  decision           ReviewDecisionType
+  comments           String             @default("")
+  overrideReason     String?
+  task               Task               @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  submission         Submission         @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  verificationRun    VerificationRun    @relation(fields: [verificationRunId], references: [id], onDelete: Restrict)
+  reviewer           User               @relation(fields: [reviewerUserId], references: [id], onDelete: Restrict)
+  createdAt          DateTime           @default(now())
+
+  @@index([taskId, createdAt])
+}
+
+model AuditEvent {
+  id          String    @id @default(uuid()) @db.Uuid
+  workspaceId String    @db.Uuid
+  taskId      String?   @db.Uuid
+  actorUserId String?   @db.Uuid
+  actorLabel  String
+  eventType   String
+  metadata    Json      @default("{}")
+  requestId   String?
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
+  task        Task?     @relation(fields: [taskId], references: [id], onDelete: Restrict)
+  actor       User?     @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, createdAt])
+  @@index([taskId, createdAt])
+}
