@@ -44,3 +44,11 @@ yarn-error.log*
 next-env.d.ts
 
 /app/generated/prisma
+
+# Local agent-specific skill installations
+/.agents/
+/.claude/
+/.windsurf/
+
+# Temporary process-runner test artifact
+/scripts/child-survived.marker

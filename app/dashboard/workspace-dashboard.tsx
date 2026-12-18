@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 
 type Criterion = { id: string; title: string; expectedCondition: string; required: boolean };
 type AiConfig = { provider: string | null; model: string | null; mode: "AI" | "DEMO" | null; hosted: boolean; configured: boolean };
@@ -21,7 +21,7 @@ export default function Dashboard({ email }: { email: string }) {
   const [reviewComments, setReviewComments] = useState("");
   const [overrideReason, setOverrideReason] = useState("");
   const [activity, setActivity] = useState<Record<string, ActivityEvent[]>>({});
-
+  const reviewKeys = useRef(new Map<string, string>());
   async function loadTasks() {
     const response = await fetch("/api/tasks", { cache: "no-store" });
     if (!response.ok) throw new Error("Could not load tasks.");
@@ -83,12 +83,24 @@ export default function Dashboard({ email }: { email: string }) {
     setActiveTask(submissionId); setMessage("");
     try {
       const response = await fetch(`/api/submissions/${submissionId}/verify`, {
-        method: "POST", headers: { "content-type": "application/json" },
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "Idempotency-Key": crypto.randomUUID(),
+        },
         body: JSON.stringify({ hostedDisclosureAccepted: aiDisclosureAccepted }),
       });
-      const body = await response.json() as { error?: string };
+      const body = await response.json() as {
+        error?: string;
+        processing?: boolean;
+        run?: { status?: string };
+      };
       await loadTasks();
-      if (response.ok) setMessage("Assessment saved. A human must review the results.");
+      if (response.status === 202 || body.processing) setMessage("Assessment is already running. Refresh the workspace shortly to review its result.");
+      else if (body.run?.status === "FAILED") setMessage("The verification attempt failed. No successful assessment is available; evidence and history are preserved.");
+      else if (body.error === "VERIFICATION_RATE_LIMITED") setMessage("Verification is temporarily rate-limited. Wait before starting another assessment.");
+      else if (body.error === "EVIDENCE_NOT_EXTRACTED") setMessage("This evidence has no extractable text and was not analyzed. Image-only PDFs are stored but are not visually assessed; provide text evidence or upload images separately.");
+      else if (response.ok) setMessage("Assessment saved. A human must review the results.");
       else if (body.error === "QUOTA_EXHAUSTED") setMessage("Provider quota is exhausted. Configure another provider or set AI_PROVIDER=deterministic, then retry. Evidence and history are preserved.");
       else if (body.error === "NOT_CONFIGURED" || body.error === "AI_PROVIDER_NOT_CONFIGURED") setMessage("This provider is not configured. Select deterministic mode or configure the selected provider credentials and model.");
       else if (body.error === "HOSTED_AI_CONSENT_REQUIRED") setMessage("Accept the hosted provider disclosure before sending evidence for assessment.");
@@ -97,22 +109,92 @@ export default function Dashboard({ email }: { email: string }) {
     finally { setActiveTask(""); }
   }
 
-  async function reviewTask(taskId: string, decision: "APPROVED" | "CHANGES_REQUESTED") {
-    setActiveTask(taskId); setMessage("");
+
+  async function reviewTask(
+    taskId: string,
+    decision: "APPROVED" | "CHANGES_REQUESTED",
+  ) {
+    setActiveTask(taskId);
+    setMessage("");
+
+    const normalizedComments = reviewComments.trim();
+    const normalizedOverride = overrideReason.trim();
+
+    const payload = {
+      decision,
+      comments: normalizedComments,
+      overrideReason: normalizedOverride || undefined,
+    };
+
+    // The same task + same normalized payload gets the same key.
+    // A changed decision or comment gets a different key.
+    const signature = JSON.stringify(payload);
+    const cacheKey = `${taskId}:${signature}`;
+
+    let idempotencyKey = reviewKeys.current.get(cacheKey);
+
+    if (!idempotencyKey) {
+      idempotencyKey = crypto.randomUUID();
+      reviewKeys.current.set(cacheKey, idempotencyKey);
+    }
+
     try {
       const response = await fetch(`/api/tasks/${taskId}/review`, {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ decision, comments: reviewComments, overrideReason: overrideReason || undefined }),
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "Idempotency-Key": idempotencyKey,
+        },
+        body: JSON.stringify(payload),
       });
-      const body = await response.json() as { error?: string };
-      if (!response.ok) throw new Error(body.error ?? "Review failed");
-      setReviewComments(""); setOverrideReason("");
+
+      const body = await response.json() as {
+        error?: string;
+        replayed?: boolean;
+      };
+
+      if (!response.ok) {
+        throw new Error(body.error ?? "Review failed");
+      }
+
+      setReviewComments("");
+      setOverrideReason("");
+
       await loadTasks();
-      setMessage(decision === "APPROVED" ? "Human approval recorded." : "Changes requested and recorded.");
+
+      setMessage(
+        body.replayed
+          ? "Previous review confirmed. No duplicate review was created."
+          : decision === "APPROVED"
+            ? "Human approval recorded."
+            : "Changes requested and recorded.",
+      );
     } catch (error) {
-      setMessage(error instanceof Error && error.message === "OVERRIDE_REASON_REQUIRED" ? "Add an override reason before approving unresolved criteria." : "Review could not be recorded.");
-    } finally { setActiveTask(""); }
+      const errorCode =
+        error instanceof Error ? error.message : "REVIEW_FAILED";
+
+      if (errorCode === "OVERRIDE_REASON_REQUIRED") {
+        setMessage(
+          "Add an override reason before approving unresolved criteria.",
+        );
+      } else if (errorCode === "IDEMPOTENCY_KEY_REUSED") {
+        setMessage(
+          "This review key was already used with different data. Change the review details and try again.",
+        );
+      } else if (errorCode === "REVIEW_NOT_AVAILABLE") {
+        setMessage(
+          "This verification run may already have been reviewed. Refresh the workspace.",
+        );
+      } else {
+        setMessage(
+          "Review could not be confirmed. Retry the same review details to safely check whether it was recorded.",
+        );
+      }
+    } finally {
+      setActiveTask("");
+    }
   }
+
 
   async function loadActivity(taskId: string) {
     try {

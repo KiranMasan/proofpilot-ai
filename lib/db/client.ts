@@ -1,20 +1,41 @@
+
 import "server-only";
 
 import { PrismaPg } from "@prisma/adapter-pg";
+import { Pool } from "pg";
 import { PrismaClient } from "@/app/generated/prisma/client";
 import { getDatabaseConnectionString } from "./config";
 
-const globalForPrisma = globalThis as typeof globalThis & { proofPilotPrisma?: PrismaClient };
+const globalForPrisma = globalThis as typeof globalThis & {
+  proofPilotPrisma?: PrismaClient;
+};
 
 export function getPrismaClient() {
-  if (globalForPrisma.proofPilotPrisma) return globalForPrisma.proofPilotPrisma;
-  const connectionString = getDatabaseConnectionString();
-  if (!connectionString) throw new Error("DATABASE_NOT_CONFIGURED");
+  if (!globalForPrisma.proofPilotPrisma) {
+    const connectionString = getDatabaseConnectionString();
 
-  const client = new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
-    log: process.env.NODE_ENV === "development" ? ["warn", "error"] : ["error"],
-  });
-  if (process.env.NODE_ENV !== "production") globalForPrisma.proofPilotPrisma = client;
-  return client;
+    if (!connectionString) {
+      throw new Error("DATABASE_NOT_CONFIGURED");
+    }
+
+    const pool = new Pool({
+      connectionString,
+      max: 1,
+      min: 0,
+      connectionTimeoutMillis: 5000,
+      idleTimeoutMillis: 10000,
+    });
+
+    const adapter = new PrismaPg(pool);
+
+    globalForPrisma.proofPilotPrisma = new PrismaClient({
+      adapter,
+      log:
+        process.env.NODE_ENV === "development"
+          ? ["warn", "error"]
+          : ["error"],
+    });
+  }
+
+  return globalForPrisma.proofPilotPrisma;
 }

@@ -2,7 +2,7 @@
 
 ## Implementation status
 
-These requirements remain the target. Current code has a working local demo and an authenticated code path, but external credentials and database migrations are absent. Task creation, criteria revisions, uploads, text/PDF extraction, submission, optional AI assessment, explicit approve/request-changes, and persisted activity events are implemented in code. Cross-workspace runtime integration, invited users, assignees, granular reviewer roles, evidence downloads, criterion linking UI, deletion/retention, full end-to-end persistent flow, rate limiting, malware scanning, and production operations are incomplete or unverified. “Implemented” here describes code presence, not live service acceptance.
+These requirements remain the target. Current code has a working local demo and an authenticated code path, but external credentials and target database state are not verified. Task creation, criteria revisions, uploads, text/PDF extraction, submission, optional AI assessment, explicit approve/request-changes, and persisted activity events are implemented in code. Cross-workspace runtime integration, invited users, assignees, granular reviewer roles, evidence downloads, criterion linking UI, deletion/retention, full end-to-end persistent flow, upload/authentication/general operation rate limiting, malware scanning, and production operations are incomplete or unverified. Verification starts have a source-level PostgreSQL-backed cap of ten new runs per requester per rolling hour; target migration state and integration behavior remain unverified. “Implemented” here describes code presence, not live service acceptance.
 
 ## Status and evidence
 

@@ -73,6 +73,7 @@ model User {
   submissions Submission[]
   evidenceUploads Evidence[]
   reviews Review[]
+  verificationRunsRequested VerificationRun[] @relation("VerificationRequester")
   auditEvents AuditEvent[]
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
@@ -179,6 +180,13 @@ model Evidence {
   mimeType         String
   fileSize         Int
   sha256           String?
+  uploadLeaseToken            String?   @db.Uuid
+  uploadLeaseExpiresAt        DateTime?
+  reconciliationLeaseToken     String?   @db.Uuid
+  reconciliationLeaseExpiresAt DateTime?
+  reconciliationAttempts       Int       @default(0)
+  nextReconciliationAt         DateTime  @default(now())
+  lastReconciliationError      String?   @db.Text
   uploadStatus     UploadStatus       @default(PENDING)
   extractionStatus String             @default("PENDING")
   extractedText    String?            @db.Text
@@ -188,6 +196,19 @@ model Evidence {
   uploadedAt       DateTime           @default(now())
 
   @@index([submissionId, uploadedAt])
+  @@index([uploadStatus, nextReconciliationAt])
+  @@index([uploadStatus, uploadLeaseExpiresAt, nextReconciliationAt], map: "Evidence_upload_recovery_idx")
+}
+
+model UploadSlot {
+  id               Int       @id
+  leaseToken       String?   @db.Uuid
+  leaseOwnerUserId String?   @db.Uuid
+  leaseExpiresAt   DateTime?
+  leaseAcquiredAt  DateTime?
+  updatedAt        DateTime  @updatedAt
+
+  @@map("UploadSlot")
 }
 
 model CriterionEvidence {
@@ -202,25 +223,35 @@ model CriterionEvidence {
 }
 
 model VerificationRun {
-  id           String           @id @default(uuid()) @db.Uuid
-  submissionId String           @db.Uuid
-  provider     String
-  model        String
-  mode         AssessmentMode
-  status       RunStatus        @default(QUEUED)
-  summary      String           @default("")
-  schemaVersion String
-  promptVersion String
-  errorCode    String?
-  submission   Submission       @relation(fields: [submissionId], references: [id], onDelete: Restrict)
-  results      CriterionResult[]
-  reviews      Review[]
-  startedAt    DateTime         @default(now())
-  completedAt  DateTime?
+  id                       String             @id @default(uuid()) @db.Uuid
+  submissionId             String             @db.Uuid
+  requestedByUserId        String?            @db.Uuid
+  idempotencyKey           String?            @db.Uuid
+  requestHash              String?
+  executionLeaseToken      String?            @db.Uuid
+  executionLeaseExpiresAt  DateTime?
+  attempt                  Int
+  provider                 String
+  model                    String
+  mode                     AssessmentMode
+  status                   RunStatus          @default(QUEUED)
+  summary                  String             @default("")
+  schemaVersion            String
+  promptVersion            String
+  errorCode                String?
+  submission               Submission         @relation(fields: [submissionId], references: [id], onDelete: Restrict)
+  requestedBy              User?              @relation("VerificationRequester", fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  results                  CriterionResult[]
+  reviews                  Review[]
+  startedAt                DateTime           @default(now())
+  completedAt              DateTime?
 
+  @@unique([submissionId, attempt])
+  @@unique([requestedByUserId, submissionId, idempotencyKey])
   @@index([submissionId, startedAt])
+  @@index([requestedByUserId, startedAt], map: "VerificationRun_requester_startedAt_rate_limit_idx")
+  @@index([status, executionLeaseExpiresAt], map: "VerificationRun_execution_lease_recovery_idx")
 }
-
 model CriterionResult {
   id                  String              @id @default(uuid()) @db.Uuid
   verificationRunId   String              @db.Uuid
@@ -248,6 +279,7 @@ model ResultEvidence {
   @@id([resultId, evidenceId])
 }
 
+
 model Review {
   id                 String             @id @default(uuid()) @db.Uuid
   taskId             String             @db.Uuid
@@ -257,14 +289,19 @@ model Review {
   decision           ReviewDecisionType
   comments           String             @default("")
   overrideReason     String?
+  idempotencyKey     String?            @db.Uuid
+  requestHash        String?            @db.VarChar(64)
   task               Task               @relation(fields: [taskId], references: [id], onDelete: Restrict)
   submission         Submission         @relation(fields: [submissionId], references: [id], onDelete: Restrict)
   verificationRun    VerificationRun    @relation(fields: [verificationRunId], references: [id], onDelete: Restrict)
   reviewer           User               @relation(fields: [reviewerUserId], references: [id], onDelete: Restrict)
   createdAt          DateTime           @default(now())
 
+  @@unique([verificationRunId])
+  @@unique([reviewerUserId, idempotencyKey])
   @@index([taskId, createdAt])
 }
+
 
 model AuditEvent {
   id          String    @id @default(uuid()) @db.Uuid

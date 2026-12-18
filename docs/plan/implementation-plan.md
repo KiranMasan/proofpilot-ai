@@ -12,9 +12,9 @@ Milestone 2: **Basic path implemented, external verification pending.** Supabase
 
 Milestone 3: **Partial.** Authenticated UI/API creates tasks, revisions criteria through the API, soft archives tasks, and records audit events. UI does not yet expose full editing, assignees, or membership roles.
 
-Milestone 4: **Partial.** Private Storage upload, byte signature checks, size/type limits, hash, TXT/CSV/PDF extraction, submission versioning, and a workspace-checked signed download route are implemented. Private bucket policy SQL is documented but unapplied and live RLS is unverified. Delete, malware scan, cleanup, and multi-file upload UX are missing.
+Milestone 4: **Code implemented; external validation pending.** Private Storage upload now uses a database-time upload lease and token-fenced finalization; bounded structural checks supplement signature/MIME, size, and hash validation. Reconciliation excludes active uploads, recovers expired leases, and fences stale workers. The target's bucket-policy state is unknown; live RLS/Storage recovery is unverified. Delete, malware scanning, unattended cross-user cleanup, and multi-file upload UX remain unimplemented.
 
-Milestone 5: **Implemented locally, external integrations unverified.** Gemini, Groq, Ollama, and deterministic adapters, schema/grounding checks, hosted-provider disclosure, provider provenance, and inconclusive failure paths are implemented with mocked tests. No live provider call or provider quality claim has been made. Operation-wide rate limiting and a durable queue remain absent.
+Milestone 5: **Implemented locally, external integrations unverified.** Gemini, Groq, Ollama, and deterministic adapters, schema/grounding checks, hosted-provider disclosure, provider provenance, and inconclusive failure paths are implemented with mocked tests. No live provider call or provider quality claim has been made. A PostgreSQL-backed verification-start limiter allows at most ten new runs per requester in a rolling hour; upload/authentication/general operation rate limiting and a durable queue remain absent.
 
 Milestone 6: **Partial.** Approval/request-changes endpoint, override reason and task history are implemented. Reviewer role policy, reject UI, persistent-flow E2E and PostgreSQL integration tests remain.
 

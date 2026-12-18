@@ -4,11 +4,14 @@ import DemoWorkspace from "./demo-workspace";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
+
 function isDemoMode() {
+  if (process.env.NODE_ENV === "production") return false;
   if (process.env.DEMO_MODE === "true") return true;
   if (process.env.DEMO_MODE === "false") return false;
-  return process.env.NODE_ENV !== "production";
+  return true;
 }
+
 
 export default function HomePage() {
   if (isDemoMode()) return <DemoWorkspace />;

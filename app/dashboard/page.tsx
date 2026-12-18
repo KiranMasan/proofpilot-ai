@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getAuthenticatedUser } from "@/lib/auth/current-user";
 import { getWorkspaceForUser } from "@/lib/auth/workspace-access";
+import { withAuthenticatedDatabase } from "@/lib/db/scoped";
 import { isDatabaseConfigured } from "@/lib/db/config";
 import { isSupabaseAuthConfigured } from "@/lib/supabase/config";
 import Dashboard from "./workspace-dashboard";
@@ -16,7 +17,7 @@ async function AuthenticatedDashboard() {
   if (!user) redirect("/auth/login");
   if (!isDatabaseConfigured()) return <SetupRequired />;
   let workspaceReady = false;
-  try { workspaceReady = Boolean(await getWorkspaceForUser(user)); }
+  try { workspaceReady = Boolean(await withAuthenticatedDatabase(user.id, (tx) => getWorkspaceForUser(tx, user))); }
   catch { workspaceReady = false; }
   if (!workspaceReady) return <SetupRequired />;
   return <Dashboard email={user.email ?? ""} />;

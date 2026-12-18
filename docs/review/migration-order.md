@@ -1,52 +1,39 @@
 # Migration order and data-safety review
 
-Reviewed 2026-12-13 from the checked-in files only. No database was connected and no SQL was executed.
+Reviewed 2026-12-17 from repository files only. No database was connected and no SQL was executed. This review does not establish which migrations, if any, have been applied to a database.
 
-## Ordered migrations
+## Ordered Prisma migrations
 
-| Order | Prisma migration | Operations | Data risk |
-| --- | --- | --- | --- |
-| 1 | `prisma/migrations/20261213000000_initial/migration.sql` | Creates 8 PostgreSQL enums, 13 application tables, indexes, and foreign keys. | Does not delete data. Fails if same-named schema objects already exist; reconcile before use on a non-empty schema. |
-| 2 | `prisma/migrations/20261213010000_task_archive/migration.sql` | Adds nullable `Task.archivedAt`, adds `Task_workspaceId_archivedAt_updatedAt_idx`, adds nullable `Evidence.extractedText`. | Additive; existing rows receive `NULL` for new columns. No backfill or deletion. |
-| 3 | `prisma/migrations/20261213020000_lock_down_public_tables/migration.sql` | Enables RLS on all 13 app tables, revokes `PUBLIC`, and conditionally revokes `anon` and `authenticated`. | Does not alter rows. Can interrupt clients that expect Data API access; this app is designed to access application tables through server Prisma. |
+| Order | Migration | Purpose and safety notes |
+| --- | --- | --- |
+| 1 | `20261213000000_initial` | Creates the PostgreSQL enums, application tables, indexes, and foreign keys. Fails if same-named objects already exist; do not apply blindly to a non-empty schema. |
+| 2 | `20261213010000_task_archive` | Adds nullable task archive and evidence extraction fields. Additive. |
+| 3 | `20261213020000_lock_down_public_tables` | Enables RLS and revokes direct public Data API access to application tables. |
+| 4 | `20261213030000_workspace_scoped_runtime` | Preflights the restricted runtime role, defines workspace RLS policies and fixed-path helpers, validates related records, and protects evidence transitions. Requires owner-provisioned `proofpilot_runtime`. |
+| 5 | `20261213040000_verification_attempts` | Adds positive per-submission verification attempt numbers and uniqueness. |
+| 6 | `20261213050000_review_idempotency` | Adds review idempotency keys/request hashes and constraints. |
+| 7 | `20261216000000_m4_integrity_slots_reconciliation` | Adds evidence reconciliation metadata, hash/size constraints, and three permanent upload-slot rows/functions. |
+| 8 | `20261216010000_m4_slot_and_reconciliation_hardening` | Replaces slot functions so acquisition/release verify transaction-local identity; enforces slot lease consistency and unique tokens; reasserts restricted ACLs. |
+| 9 | `20261216020000_evidence_insert_guard` | Restricts new evidence to PENDING rows for the current eligible submission and guards the same rule with a trigger. |
+| 10 | `20261216030000_verification_idempotency` | Adds nullable request identity/hash fields for legacy compatibility, a format/consistency check, requester FK, and per-requester/submission idempotency uniqueness. |
+| 11 | `20261217000000_evidence_upload_leases` | Adds DB-timed upload leases, a PENDING-only lease constraint, recovery index, and the scoped Evidence update policy needed for lease-fenced finalization. |
+| 12 | `20261217010000_verification_run_execution_leases` | Adds DB-timed VerificationRun execution leases, a legacy-compatible lease constraint, and requires new run inserts to match the transaction-local authenticated requester. |
+| 13 | `20261217020000_verification_rate_limit_index` | Adds an index for the database-backed rolling verification-start limit. |
 
-The migration provider is PostgreSQL in `prisma/migrations/migration_lock.toml`. `prisma7.config.ts` uses `DIRECT_URL` when present and otherwise falls back to `DATABASE_URL` for Prisma CLI operations.
+This ordered list describes repository source, not a database migration history. The target database's applied state must be verified by an authorized operator before planning an upgrade. Preserve historical migration contents if they may have been applied; use forward migrations for later corrections. The current CLI config permits only the local `proofpilot_test` database. Execution leases can be taken over only after database-time expiry; completion is fenced by the exact unexpired token.
 
-## Coverage check
+The lease migrations are not a zero-downtime compatibility guarantee for old application workers. A controlled deployment must pause/drain old upload and verification handlers before lease recovery is enabled, then apply the forward migrations and deploy the matching code. The old handlers do not honor the new token fences. Hosting execution limits must be verified before relying on lease-expiry takeover.
 
-The schema has models for `User`, `Workspace`, `WorkspaceMember`, `Task`, `AcceptanceCriterion`, `Submission`, `Evidence`, `CriterionEvidence`, `VerificationRun`, `CriterionResult`, `ResultEvidence`, `Review`, and `AuditEvent`. The initial migration creates each; migration 2 adds the two later schema fields; migration 3's RLS list includes every final app table. All schema-declared primary keys, unique constraints, indexes, and direct foreign keys were found in the generated migration SQL.
+## Runtime security
 
-Items not guaranteed by the current relational constraints:
-
-- `CriterionResult.criterionId` is not constrained to a criterion from the same task/revision as its run's submission.
-- `ResultEvidence.evidenceId` is not constrained to evidence from the same submission as the result's verification run.
-- `Review.taskId`, `submissionId`, and `verificationRunId` are independent foreign keys; the database does not enforce that all three describe the same task/submission/run.
-- `AuditEvent.taskId` can reference a task from another workspace despite the separate `workspaceId` foreign key.
-- There is no database uniqueness rule preventing duplicate reviews for the same run under concurrent requests.
-
-The API currently validates and scopes these relationships in its normal flows, but the database can store inconsistent cross-record references if code, a privileged connection, or future maintenance scripts bypass those checks. Consider composite constraints or transaction-level assertions before relying on the audit trail as a consistency boundary.
-
-## RLS and roles
-
-Migration 3 enables RLS and removes `PUBLIC`, `anon`, and `authenticated` grants. It creates **no application-table RLS policies**. This means Data API roles should not access these tables; it does not provide workspace-aware row access for a privileged Prisma connection. Supabase's `postgres` role is administrative and can bypass RLS. The app currently enforces workspace boundaries in Route Handler queries, so the runtime database credential and code review are part of the security boundary. Decide whether to retain this trusted server-only pattern or implement a non-owner role plus transaction-scoped RLS policies. Do not assume RLS is a second tenant boundary until verified with the exact runtime role.
+Application queries must use `withAuthenticatedDatabase()` to set transaction-local `app.user_id` from the authenticated Supabase user. The runtime role is expected to be non-owner, `NOINHERIT`, `NOBYPASSRLS`, non-superuser, and narrowly granted. Effective grants, role memberships, RLS behavior, trigger ownership, and Supabase-managed role behavior need isolated PostgreSQL verification.
 
 ## Separate Storage policy SQL
 
-`docs/plan/supabase-storage-policies.sql` is not part of Prisma's migration list and must be applied separately. It defines a `SECURITY DEFINER` membership helper plus SELECT/INSERT/DELETE policies for `storage.objects`. The helper checks an active workspace membership. The policies currently hard-code `proofpilot-evidence`, while the app reads `SUPABASE_STORAGE_BUCKET`; a custom bucket name causes policy/app mismatch. Policy names use plain `CREATE POLICY`, so a partial run or second application errors with “already exists.” The INSERT policy checks membership and that path segment 3 is the user's Auth UUID, but does not validate a task exists in that workspace or enforce the app route's MIME/4 MiB limit. The DELETE policy checks uploader UUID but omits current workspace membership.
+`docs/plan/supabase-storage-policies.sql` is a separate proposed operator script, not a Prisma migration. This review did not inspect the target bucket or its applied policies. The script requires a private `proofpilot-evidence` bucket with a 4 MiB limit and the app MIME allowlist. It allows active workspace members to read STORED evidence, the uploader to read their own PENDING object for reconciliation, and an eligible uploader to insert the server-reserved PENDING object only when the path carries the exact active upload lease token. It provides no public access, object update, or deletion policy.
 
-Before applying: confirm private bucket, fix the bucket ID and policy scope, configure bucket-level file size/MIME restrictions, then apply the SQL once in a controlled migration or reviewed dashboard SQL operation and test as two users. Do not make the bucket public.
+The script must be reviewed and applied separately by an authorized Supabase operator after the application schema exists. Test same-workspace, cross-workspace, pending upload/reconciliation, stored read, and denied write/delete behavior with separate users.
 
-## Destructive-operation scan
+## Deployment constraint
 
-No `DROP`, `TRUNCATE`, `DELETE FROM`, table recreation, or cascading delete clause was found in the three Prisma migrations or Storage policy SQL. Foreign keys use `ON DELETE RESTRICT`; they use `ON UPDATE CASCADE`. The migrations do not reset or overwrite application rows. The initial migration can fail on existing objects, so this report does not authorize applying it to a project with an existing schema.
-
-## Safe apply sequence after owner project setup
-
-1. Confirm project identity and that the target is a newly created, empty, non-production project; otherwise inspect tables and data and reconcile first.
-2. Back up any existing data before schema changes. No reset command is part of this runbook.
-3. Configure local database URLs privately. Use the Supabase dashboard's copied connection strings; choose a runtime pooler appropriate for serverless use and a direct/session connection for migrations according to network support. The dashboard-generated pooler host/user must be copied exactly.
-4. Inspect migration status and schema, then apply `prisma migrate deploy` once from this repository. Do not use `migrate reset` or `db push` on a project with data.
-5. Verify migration status, table/index/RLS configuration, and application smoke tests before allowing real evidence.
-6. Create/configure the private bucket and apply the reviewed Storage policies. Test upload/read/delete boundaries with two users and confirm signed URL expiry.
-
-Steps 4–6 are future owner operations and were not performed by this audit.
+`prisma7.config.ts` intentionally blocks remote migration targets. It accepts only `PROOFPILOT_LOCAL_MIGRATION_URL` on localhost port 5432 and database `proofpilot_test`. A separately reviewed owner-controlled production migration process is still required. Do not weaken the local guard or run migrations against a shared/production database from this task.

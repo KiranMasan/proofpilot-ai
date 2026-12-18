@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("create a task, link evidence metadata, run a demo check, and explicitly approve", async ({ page }) => {
   page.on("pageerror", (error) => console.error("Browser page error:", error.message));
   page.on("console", (message) => { if (message.type() === "error") console.error("Browser console error:", message.text()); });
-  await page.goto("/");
+  await page.goto("/demo");
   await expect(page.getByText("DEMO MODE")).toBeVisible();
   await page.screenshot({ path: "docs/evidence/screenshots/dashboard.png", fullPage: true });
   await page.getByRole("button", { name: "Create a task" }).first().click();
@@ -32,7 +32,7 @@ test("create a task, link evidence metadata, run a demo check, and explicitly ap
 });
 
 test("save a draft, add criteria, and publish after editing", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/demo");
   await page.getByRole("button", { name: "Create a task" }).first().click();
   await page.getByLabel("Task title").fill("Draft publication flow");
   await page.getByRole("button", { name: "Save draft" }).click();

@@ -26,10 +26,10 @@ Set `DEMO_MODE=true` in `.env.local` for the browser-local demo. Visit <http://l
 
 ## Authenticated setup
 
-1. Copy `.env.example` to `.env.local` and configure the public Supabase URL and anon key, PostgreSQL pooled `DATABASE_URL`, direct `DIRECT_URL`, and private Storage bucket name. Choose one AI mode in [AI provider setup](docs/plan/ai-providers.md); deterministic mode needs no AI credential.
+1. Copy `.env.example` to `.env.local` and configure the public Supabase URL and anon key, PostgreSQL pooled `DATABASE_URL`, and private Storage bucket name. The Prisma CLI migration URL is intentionally limited to `localhost:5432/proofpilot_test` through `PROOFPILOT_LOCAL_MIGRATION_URL`; this repository does not currently permit remote migrations. Choose one AI mode in [AI provider setup](docs/plan/ai-providers.md); deterministic mode needs no AI credential.
 2. Configure Supabase Auth confirmation redirect URLs for `/auth/callback`.
-3. Review the SQL migrations under `prisma/migrations`. Apply them only to a confirmed non-production project after reconciling existing tables. They have not been applied by this work.
-4. Create a **private** Storage bucket and apply [the Storage policies](docs/plan/supabase-storage-policies.sql), replacing the bucket ID in that file if needed.
+3. Review the SQL migrations under `prisma/migrations`. They have not been applied. The configured Prisma CLI migration target is local-only; production migration execution needs a separately reviewed owner-controlled process.
+4. Create a **private** Storage bucket with the documented size/type limits and apply [the Storage policies](docs/plan/supabase-storage-policies.sql) only after the application schema exists.
 5. Set `DEMO_MODE=false` to select authenticated mode. Without valid Auth or database configuration, the app shows a setup error; it does not silently use local demo data.
 6. For Gemini, Groq, or remote Ollama, use the explicit hosted-provider disclosure before starting an assessment. Evidence and criteria are sent to the configured host only when a signed-in user invokes verification. When the provider is unavailable or quota-limited, evidence and history are preserved and the run remains inconclusive/failed; there is no silent provider switch. Deterministic mode is explicitly labeled and does not claim semantic AI analysis.
 
@@ -42,6 +42,7 @@ The app uses Supabase's public anon key with the user's session for Storage oper
 - Text excerpts must match extracted evidence. Image findings link to the submitted image and a model-described visual location. No OCR service is included. Unavailable extraction, malformed AI output, unknown evidence IDs, missing citations, and uncertain findings remain inconclusive.
 - AI results never approve tasks. A reviewer decision is explicit; approval of unresolved required criteria requires an override reason.
 - Audit events are persisted and shown in the authenticated task history. The local demo history is browser-local and is not a tamper-proof log.
+- Evidence upload concurrency is limited to three PostgreSQL-backed global slots in source. The Vercel execution limit, database behavior, and effective grants still require external verification. Pending evidence reconciliation is authenticated and limited to the uploader; unattended reconciliation needs a separately approved worker identity.
 - Workspace invitations, assignees, role administration, dedicated reviewer permissions, deletion/retention workflows, cross-workspace service integration testing, operation-wide rate limiting, malware scanning, and durable background jobs remain incomplete. Signed downloads are short-lived and workspace checked, but live Storage/RLS access has not been tested.
 
 See [AI provider setup and limits](docs/plan/ai-providers.md) for free-tier caveats, privacy choices, setup, and official provider references. Free tiers and service terms change; re-check before a public demo. Vercel Hobby is only for eligible personal/noncommercial use.
@@ -62,6 +63,9 @@ Database integration checks require a disposable PostgreSQL/Supabase project. Ne
 
 ## Documentation
 
+- [Architecture](docs/architecture.md), [security](docs/security.md), and [database](docs/database.md)
+- [Evidence integrity](docs/evidence-integrity.md), [upload concurrency](docs/upload-concurrency.md), and [reconciliation](docs/reconciliation.md)
+- [Deployment](docs/deployment.md), [manual setup checklist](docs/manual-setup-checklist.md), and [testing](docs/testing.md)
 - [Backend gap analysis](docs/plan/backend-integration-plan.md)
 - [Understand documents](docs/understand/)
 - [Product requirements](docs/plan/product-requirements.md), [architecture](docs/plan/architecture.md), [data model](docs/plan/data-model.md), and [implementation plan](docs/plan/implementation-plan.md)

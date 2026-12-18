@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getAuthenticatedUser } from "@/lib/auth/current-user";
 import { getWorkspaceForUser } from "@/lib/auth/workspace-access";
-import { getPrismaClient } from "@/lib/db/client";
+import { withAuthenticatedDatabase } from "@/lib/db/scoped";
 import { taskInputSchema } from "@/lib/tasks/contracts";
 import { hasTrustedOrigin, readBoundedJson } from "@/lib/http/request";
 
@@ -9,9 +9,10 @@ export async function GET() {
   const user = await getAuthenticatedUser();
   if (!user) return NextResponse.json({ error: "UNAUTHENTICATED" }, { status: 401 });
   try {
-    const membership = await getWorkspaceForUser(user);
-    if (!membership) return NextResponse.json({ error: "WORKSPACE_REQUIRED" }, { status: 403 });
-    const tasks = await getPrismaClient().task.findMany({
+    const tasks = await withAuthenticatedDatabase(user.id, async (tx) => {
+      const membership = await getWorkspaceForUser(tx, user);
+      if (!membership) return null;
+      return tx.task.findMany({
       where: { workspaceId: membership.workspaceId, archivedAt: null },
       include: {
         criteria: { orderBy: { displayOrder: "asc" } },
@@ -22,7 +23,9 @@ export async function GET() {
         } },
       },
       orderBy: { updatedAt: "desc" },
+      });
     });
+    if (!tasks) return NextResponse.json({ error: "WORKSPACE_REQUIRED" }, { status: 403 });
     return NextResponse.json({ tasks: tasks.map((task) => {
       const submission = task.submissions[0];
       const run = submission?.verificationRuns[0];
@@ -53,10 +56,9 @@ export async function POST(request: Request) {
   }
 
   try {
-    const membership = await getWorkspaceForUser(user);
-    if (!membership) return NextResponse.json({ error: "WORKSPACE_REQUIRED" }, { status: 403 });
-    const prisma = getPrismaClient();
-    const task = await prisma.$transaction(async (tx) => {
+    const task = await withAuthenticatedDatabase(user.id, async (tx) => {
+      const membership = await getWorkspaceForUser(tx, user);
+      if (!membership) return null;
       const created = await tx.task.create({
         data: {
           workspaceId: membership.workspaceId,
@@ -77,6 +79,7 @@ export async function POST(request: Request) {
       } });
       return created;
     });
+    if (!task) return NextResponse.json({ error: "WORKSPACE_REQUIRED" }, { status: 403 });
     return NextResponse.json({ task }, { status: 201 });
   } catch {
     return NextResponse.json({ error: "TASK_CREATE_FAILED" }, { status: 503 });
