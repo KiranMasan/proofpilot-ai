@@ -59,6 +59,8 @@ npm run build
 npm run e2e
 ```
 
+The Prisma client in `app/generated/prisma` is git-ignored. `npm run build` generates it before building, so a fresh checkout or hosted build needs no separate step. Run `npm run db:generate` yourself before `typecheck`, `test`, or `dev`; generation does not connect to a database.
+
 Database integration checks require a disposable PostgreSQL/Supabase project. Never run migration reset commands against data you need to preserve.
 
 ## Documentation
